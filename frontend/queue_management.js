@@ -28,32 +28,13 @@
    $('selectedQueueStatusStat').textContent=current.isOpen?'Open':'Closed';
    $('queueListTitle').textContent=current.service_name+' Queue';
    $('toggleSelectedQueueBtn').textContent=current.isOpen?'Close Queue':'Open Queue';
-   const serving = current.in_service;
-   $("inServicePatient").textContent = serving
-      ? `${serving.username} — Ticket ${serving.ticket}`
-      : "No patient is currently in service.";
-	$("completeVisitBtn").addEventListener("click", () =>
-		perform(async () => {
-			if (!current?.in_service) return;
-			const entryId = current.in_service.id;
-			const patient = await api(
-					`/queues/entries/${encodeURIComponent(entryId)}/complete`,
-					{ method: "POST" }
-			);
-			message(`${patient.username}'s visit is complete.`);
-		})
-	);
-	$("serveNextBtn").addEventListener("click", () =>
-		perform(async () => {
-			const serviceId = $("queueServiceSelect").value;
-			const patient = await api(
-					`/queues/${encodeURIComponent(serviceId)}/call-next`,
-					{ method: "POST" }
-			);
-			message(`${patient.username} is now in service.`);
-		})
-	);
-
+	const serving = current.in_service;
+	$("inServicePatient").textContent = serving
+		? `${serving.username} — Ticket ${serving.ticket}`
+		: "No patient is currently in service.";
+	$("completeVisitBtn").disabled = !serving;
+	$("serveNextBtn").disabled =
+		Boolean(serving) || current.waiting_count === 0;	
    const list=$('queueList');list.replaceChildren();
    if(!current.entries.length){list.textContent='No users are waiting.';return;}
    current.entries.forEach((e,i)=>{
@@ -76,10 +57,31 @@
  
  async function perform(callback){try{await callback();await refresh();}catch(e){message(e.message);}}
  $('queueServiceSelect').addEventListener('change',()=>perform(async()=>{}));
- $('serveNextBtn').addEventListener('click',()=>perform(async()=>{
-   const e=await api('/queues/'+encodeURIComponent($('queueServiceSelect').value)+'/serve-next',{method:'POST'});
-   message(`${e.username} served.`);
- }));
+	$("serveNextBtn").addEventListener("click", () =>
+					perform(async () => {
+									const serviceId = $("queueServiceSelect").value;
+									const patient = await api(
+													`/queues/${encodeURIComponent(serviceId)}/call-next`,
+													{ method: "POST" }
+									);
+									message(`${patient.username} is now in service.`);
+					})
+	);
+	$("completeVisitBtn").addEventListener("click", () =>
+					perform(async () => {
+									const entryId = current?.in_service?.id;
+									if (!entryId) {
+													throw new Error(
+																	"No patient is currently in service."
+													);
+									}
+									const patient = await api(
+													`/queues/entries/${encodeURIComponent(entryId)}/complete`,
+													{ method: "POST" }
+									);
+									message(`${patient.username}'s visit is complete.`);
+					})
+	);
  $('toggleSelectedQueueBtn').addEventListener('click',()=>perform(async()=>{
    const s=services.find(x=>x.id===$('queueServiceSelect').value);
    await api('/services/'+encodeURIComponent(s.id)+'/status',{method:'PATCH',body:JSON.stringify({isOpen:!s.isOpen})});

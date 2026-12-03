@@ -28,6 +28,7 @@ def get_queue(service_id):
         "duration": service["duration"],
         "waiting_count": len(entries),
         "entries": entries,
+        "in_service": repo.get_in_service(service_id),
     }
 
 def list_queues():
@@ -61,6 +62,10 @@ def serve_next(service_id):
     result = repo.serve_next(service_id)
     notification_logic.notify_serving(result)
     notification_logic.check_almost_ready(service_id)
+    return result
+
+def complete_visit(entry_id):
+    result = repo.complete_visit(entry_id)
     return result
 
 def remove_entry(entry_id):

@@ -44,7 +44,11 @@ def public(row):
 def one(conn, entry_id, *, active=False):
     sql = ENTRY_SELECT + " WHERE e.entry_id = %s"
     if active:
-        sql += " AND e.status IN ('waiting', 'almost-ready')"
+        sql += """
+            AND e.status IN (
+                'waiting', 'almost-ready', 'in-service'
+            )
+        """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(sql, (entry_id,))
         return public(cur.fetchone())
@@ -134,7 +138,7 @@ def get_user_entry(username):
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(ENTRY_SELECT + """
                 WHERE u.username = %s
-                  AND e.status IN ('waiting', 'almost-ready')
+                  AND e.status IN ('waiting', 'almost-ready', 'in-service')
                 ORDER BY e.joined_at DESC LIMIT 1
             """, (username,))
             return public(cur.fetchone())
@@ -218,10 +222,88 @@ def leave_queue(entry_id, username):
 def serve_next(service_id):
     with get_connection() as conn:
         q = lock_service_queue(conn, service_id)
+        # One service provider can treat only patient at a time.
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT entry_id
+                FROM queue_entry
+                WHERE queue_id = %s
+                  AND status = 'in-service'
+                LIMIT 1
+                """,
+                (q["queue_id"],)
+            )
+
+            if cur.fetchone():
+                raise HTTPException(
+                    409,
+                    "Complete the current visit first"
+                )
+
         rows = waiting_ids(conn, q["queue_id"])
         if not rows:
             raise HTTPException(409, "Queue is empty")
-        return finish(conn, rows[0]["entry_id"], "served")
+
+        entry_id = rows[0]["entry_id"]
+        with conn.cursor() as cur:
+            cur.execute(
+                "SET CONSTRAINTS uq_queue_position DEFERRED"
+            )
+            cur.execute(
+                """
+                UPDATE queue_entry
+                SET status = 'in-service',
+                    position = NULL
+                WHERE entry_id = %s
+                  AND status IN ('waiting', 'almost-ready')
+                RETURNING entry_id
+                """,
+                (entry_id,)
+            )
+            if cur.fetchone() is None:
+                raise HTTPException(
+                    409, "Patient is no longer waiting"
+                )
+        # Move remaining waiting patients forward.
+        remaining_ids = [
+            row["entry_id"] for row in rows[1:]
+        ]
+        reposition(conn, remaining_ids)
+        # Record when treatment begins.
+        event(conn, entry_id, "serving")
+        return one(conn, entry_id, active=True)
+
+
+def complete_visit(entry_id):
+    entry_id = uuid(entry_id)
+
+    with get_connection() as conn:
+        queue_id = queue_id_for_entry(conn, entry_id)
+
+        lock_queue(conn, queue_id)
+
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE queue_entry
+                SET status = 'served',
+                    ended_at = NOW()
+                WHERE entry_id = %s
+                  AND status = 'in-service'
+                RETURNING entry_id
+                """,
+                (entry_id,)
+            )
+
+            if cur.fetchone() is None:
+                raise HTTPException(
+                    409,
+                    "Patient is not currently in service"
+                )
+
+        event(conn, entry_id, "served")
+        return one(conn, entry_id)
 
 
 def remove_entry(entry_id):
@@ -276,3 +358,17 @@ def promote_almost_ready(service_id):
                     event(conn, row["entry_id"], "almost_ready")
                     promoted.append(one(conn, row["entry_id"]))
         return promoted
+
+def get_in_service(service_id):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                ENTRY_SELECT + """
+                WHERE q.service_id = %s
+                  AND e.status = 'in-service'
+                LIMIT 1
+                """,
+                (service_id,)
+            )
+
+            return public(cur.fetchone())

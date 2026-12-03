@@ -211,4 +211,14 @@ def patient_history(username: str, include_legacy: bool = True):
 def history_entry(entry_id: str):
     return history_logic.get_one(entry_id)
 
+@app.post("/queues/{service_id}/call-next")
+def call_next_patient(service_id: str):
+    return queue_logic.serve_next(service_id)
+
+
+@app.post("/queues/entries/{entry_id}/complete")
+def complete_patient_visit(entry_id: str):
+    return queue_logic.complete_visit(entry_id)
+
+
 app.include_router(router)

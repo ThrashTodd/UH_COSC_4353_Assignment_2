@@ -25,6 +25,7 @@
     if($('progressBar'))$('progressBar').style.width=`${waiting?Math.min(100,100/Math.max(1,q.position)):100}%`;
     const badge=$('activeQueueState').querySelector('.queue-title-row .badge');if(badge)badge.textContent=PatientData.status(q.status || 'waiting');
     text('leaveQueueBtn',q.status==='served'?'Close visit':'Leave Queue');
+    $("leaveQueueBtn").hidden = q.status === "in-service";
   }
   
   async function render() {

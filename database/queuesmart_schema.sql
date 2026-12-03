@@ -135,3 +135,8 @@ CREATE INDEX idx_queue_history_entry_time
     ON queue_history(entry_id, event_time DESC);
 
 COMMIT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+    uq_one_in_service_per_queue
+ON queue_entry(queue_id)
+WHERE status = 'in-service';

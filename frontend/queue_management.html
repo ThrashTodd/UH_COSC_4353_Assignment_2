@@ -81,6 +81,24 @@
       </section>
 
       <section class="panel">
+          <div class="panel-header">
+              <h3>Currently In Service</h3>
+          </div>
+
+          <p id="inServicePatient">
+              No patient is currently in service.
+          </p>
+
+          <button
+              class="btn btn-primary"
+              id="completeVisitBtn"
+              type="button"
+              disabled>
+              Complete Visit
+          </button>
+      </section>
+
+      <section class="panel">
         <div class="panel-header queue-panel-header">
           <div>
             <p class="eyebrow">Waiting List</p>
@@ -88,7 +106,7 @@
           </div>
           <div class="queue-actions">
             <button class="btn btn-outline" id="toggleSelectedQueueBtn" type="button">Close Queue</button>
-            <button class="btn btn-primary" id="serveNextBtn" type="button">Serve Next User</button>
+            <button class="btn btn-primary" id="serveNextBtn" type="button">Call Next User</button>
           </div>
         </div>
 

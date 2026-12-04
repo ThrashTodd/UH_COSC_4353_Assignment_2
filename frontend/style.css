@@ -1357,3 +1357,36 @@ th {
     flex-direction: column;
   }
 }
+
+.queue-priority-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.queue-priority-field select {
+    min-width: 95px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.queue-priority-field select:hover {
+    border-color: var(--primary);
+}
+
+.queue-priority-field select:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.queue-priority-field select:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}

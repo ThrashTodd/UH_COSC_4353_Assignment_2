@@ -158,6 +158,9 @@ class LeaveQueueInput(BaseModel):
 class MoveQueueInput(BaseModel):
     direction: Literal["up", "down"]
 
+class ChangePriorityInput(BaseModel):
+    priority: Literal["high", "medium", "low"]
+
 @app.get("/queues")
 def all_queues():
     return queue_logic.list_queues()
@@ -172,7 +175,13 @@ def entry_status(entry_id: str):
 
 @app.post("/queues/join", status_code=201)
 def join_queue(body: JoinQueueInput):
-    return queue_logic.join_queue(body.service_id, body.username, body.priority)
+    if body.priority != "medium":
+        raise HTTPException(
+            status_code=403,
+            detail="Priority must be assigned by clinic staff"
+        )
+    return queue_logic.join_queue(body.service_id,body.username,"medium")
+
 
 @app.post("/queues/{service_id}/serve-next")
 def serve_next(service_id: str):
@@ -189,6 +198,16 @@ def leave_queue(entry_id: str, body: LeaveQueueInput):
 @app.delete("/queues/entries/{entry_id}")
 def remove_queue_entry(entry_id: str):
     return queue_logic.remove_entry(entry_id)
+
+@app.patch("/queues/entries/{entry_id}/priority")
+def change_queue_priority(
+    entry_id: str,
+    body: ChangePriorityInput
+):
+    return queue_logic.update_priority(
+        entry_id,
+        body.priority
+    )
 
 @app.patch("/queues/entries/{entry_id}/move")
 def move_queue_entry(entry_id: str, body: MoveQueueInput):
@@ -215,6 +234,14 @@ def history_entry(entry_id: str):
 @app.post("/queues/{service_id}/call-next")
 def call_next_patient(service_id: str):
     return queue_logic.serve_next(service_id)
+
+
+@app.post("/queues/entries/{entry_id}/complete")
+def complete_patient_visit(entry_id: str):
+    return queue_logic.complete_visit(entry_id)
+
+app.include_router(reports_router)
+app.include_router(router)
 
 
 @app.post("/queues/entries/{entry_id}/complete")

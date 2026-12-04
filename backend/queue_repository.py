@@ -9,6 +9,38 @@ from db_connection import get_connection
 WAITING_STATES = ("waiting", "almost-ready")
 PRIORITY = {"high": 0, "medium": 1, "low": 2}
 
+def reorder_for_priority_change(rows, entry_id, new_priority):
+    if new_priority not in PRIORITY:
+        raise ValueError("Invalid priority")
+    target = next(
+        (row for row in rows if row["entry_id"] == entry_id),
+        None
+    )
+    if target is None:
+        raise ValueError("Patient is not waiting")
+    # Same priority: no reordering needed
+    if target["priority_level"] == new_priority:
+        return [row["entry_id"] for row in rows]
+    # Remove the patient from the current order
+    others = [
+        row for row in rows
+        if row["entry_id"] != entry_id
+    ]
+    # Insert before the first patient with lower priority.
+    # Patients of the same priority stay ahead.
+    insert_at = next(
+        (
+            i for i, row in enumerate(others)
+            if PRIORITY[row["priority_level"]] > PRIORITY[new_priority]
+        ),
+        len(others)
+    )
+
+    ordered_ids = [row["entry_id"] for row in others]
+    ordered_ids.insert(insert_at, entry_id)
+
+    return ordered_ids
+
 # Includes duration for wait estimates; public() strips this internal field.
 ENTRY_SELECT = """
     SELECT e.entry_id::text AS id,
@@ -192,6 +224,11 @@ def finish(conn, entry_id, state, username=None):
     entry = one(conn, entry_id, active=True)
     if entry is None:
         raise HTTPException(404, "Active queue entry not found")
+    if entry["status"] not in WAITING_STATES:
+        raise HTTPException(
+            409,
+            "Cannot leave or remove a patient who is in service"
+    )
     if username is not None and username != entry["username"]:
         raise HTTPException(403, "Cannot leave another user's queue")
 
@@ -313,6 +350,80 @@ def remove_entry(entry_id):
         lock_queue(conn, queue_id)
         return finish(conn, entry_id, "removed")
 
+def update_priority(entry_id, new_priority):
+    """
+    Update a waiting patient's priority and reorder the queue
+    in a single PostgreSQL transaction.
+    """
+    if new_priority not in PRIORITY:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid priority"
+        )
+
+    entry_id = uuid(entry_id)
+
+    with get_connection() as conn:
+        queue_id = queue_id_for_entry(conn, entry_id)
+        queue = lock_queue(conn, queue_id)
+        rows = waiting_ids(conn, queue_id)
+
+        target = next(
+            (row for row in rows if row["entry_id"] == entry_id),
+            None
+        )
+
+        if target is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Only waiting patients can change priority"
+            )
+
+        old_priority = target["priority_level"]
+
+        if old_priority == new_priority:
+            return one(conn, entry_id, active=True)
+
+        # Determine the new order
+        new_order = reorder_for_priority_change(
+            rows,
+            entry_id,
+            new_priority
+        )
+
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE queue_entry
+                SET priority_level = %s
+                WHERE entry_id = %s
+                """,
+                (new_priority, entry_id)
+            )
+
+        reposition(conn, new_order)
+
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE queue_entry
+                SET status = 'waiting'
+                WHERE queue_id = %s
+                  AND status = 'almost-ready'
+                  AND position > 2
+                  AND (position - 1) * %s > 5
+                """,
+                (queue_id, queue["expected_duration"])
+            )
+        # Reuse the existing moved audit event
+        event(
+            conn,
+            entry_id,
+            "moved",
+            f"Priority changed: {old_priority} -> {new_priority}"
+        )
+
+        return one(conn, entry_id, active=True)
 
 def move_entry(entry_id, direction):
     if direction not in ("up", "down"):

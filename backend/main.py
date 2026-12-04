@@ -12,6 +12,7 @@ import queue_logic
 import wait_time
 import history_logic
 from database import user_db, services
+from reports import router as reports_router
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
 router = APIRouter(prefix='/history', tags=['History'])
@@ -220,5 +221,5 @@ def call_next_patient(service_id: str):
 def complete_patient_visit(entry_id: str):
     return queue_logic.complete_visit(entry_id)
 
-
+app.include_router(reports_router)
 app.include_router(router)

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QueueSmart | Reports</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="reports.css" />
+  <script src="reports.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">Q</div>
+        <div><h1>QueueSmart</h1><p>Administrator</p></div>
+      </div>
+      <nav class="nav-menu" aria-label="Administrator navigation">
+        <a class="nav-link" href="admin.html">Dashboard</a>
+        <a class="nav-link" href="service-management.html">Service Management</a>
+        <a class="nav-link" href="queue_management.html">Queue Management</a>
+        <a class="nav-link active" href="reports.html" aria-current="page">Reports</a>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="nav-link logout-link" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle sidebar">Menu</button>
+        <div><p class="eyebrow">Administrator Portal</p><h2>Reports</h2></div>
+        <div class="profile"><div class="avatar">AD</div>
+          <div class="profile-copy"><strong id="adminUsername">Administrator</strong><span>Admin</span></div>
+        </div>
+      </header>
+
+      <section class="admin-page-heading">
+        <p class="eyebrow">Database reporting</p>
+        <h3>Queue Activity & Patient Participation</h3>
+        <p>Generate live reports from PostgreSQL, review service statistics, and export CSV files.</p>
+      </section>
+
+      <section class="panel" id="reportAuthSection">
+        <div class="panel-header"><h3>Verify Administrator Access</h3></div>
+        <form id="reportAuthForm" class="report-filter-grid">
+          <label>Administrator username
+            <input id="reportUsername" name="username" autocomplete="username" required maxlength="50" />
+          </label>
+          <label>Password
+            <input id="reportPassword" name="password" type="password" autocomplete="current-password" required />
+          </label>
+          <button type="submit" class="btn btn-primary">Unlock Reports</button>
+        </form>
+      </section>
+
+      <div id="reportDashboard" class="hidden">
+        <section class="panel report-filters">
+          <div class="panel-header"><h3>Report Filters</h3></div>
+          <form id="reportFiltersForm" class="report-filter-grid">
+            <label>From (UTC)
+              <input id="reportDateFrom" type="date" />
+            </label>
+            <label>To (UTC)
+              <input id="reportDateTo" type="date" />
+            </label>
+            <label>Service
+              <select id="reportService"><option value="">All services</option></select>
+            </label>
+            <button class="btn btn-primary" type="submit">Generate Report</button>
+          </form>
+          <p class="report-help">Date filtering uses the date the patient joined the queue, interpreted in UTC. Actual wait time is measured from joining until the first “serving” history event.</p>
+        </section>
+
+        <section class="stats-grid admin-stats-grid report-stats" aria-label="Report totals">
+          <article class="stat-card"><span>Total Participations</span><strong id="statParticipations">—</strong></article>
+          <article class="stat-card"><span>Unique Patients</span><strong id="statPatients">—</strong></article>
+          <article class="stat-card"><span>Visits Served</span><strong id="statServed">—</strong></article>
+          <article class="stat-card"><span>Average Actual Wait</span><strong id="statAverageWait">—</strong></article>
+        </section>
+        <section class="panel report-section">
+          <div class="panel-header report-header">
+            <div><h3>Service Activity</h3><p class="report-help">Queue status, volume, and waiting statistics by service.</p></div>
+            <button type="button" id="downloadServices" class="btn btn-outline">Export Service CSV</button>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Service</th><th>Duration</th><th>Queue</th><th>Total</th><th>Served</th><th>Waiting</th><th>Avg actual wait</th></tr></thead>
+            <tbody id="serviceReportRows"></tbody>
+          </table></div>
+        </section>
+        <section class="panel report-section">
+          <div class="panel-header report-header">
+            <div><h3>Patient Participation History</h3><p class="report-help" id="reportRowCount">Queue history</p></div>
+            <button type="button" id="downloadParticipations" class="btn btn-outline">Export Participation CSV</button>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Patient</th><th>Ticket</th><th>Service</th><th>Status</th><th>Joined</th><th>Service started</th><th>Ended</th><th>Actual wait</th></tr></thead>
+            <tbody id="participationReportRows"></tbody>
+          </table></div>
+        </section>
+      </div>
+      <p id="reportMessage" class="form-feedback hidden" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+</body>
+</html>

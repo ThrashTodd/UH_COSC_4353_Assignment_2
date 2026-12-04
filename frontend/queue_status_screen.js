@@ -47,6 +47,7 @@
         return;
     }
     const status=q.status || 'waiting';
+    $("leaveBtn").hidden = status === "in-service";
     const waiting=!['in-service','served'].includes(status);
     const position=Math.max(1,Number(q.position)||1),ahead=waiting?position-1:0;
     const wait=Math.max(0,Number(q.wait)||0);
@@ -96,7 +97,6 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape' && !$('leaveModal').classList.contains('hidden'))closeLeave();});
   // Backend notifications.js handles read receipts; do not write notifications to localStorage.
   window.addEventListener('patient-data-changed',render);window.addEventListener('focus',render);render();setInterval(render,10000);
-  $("leaveBtn").hidden = status === "in-service";
 })();
 
 

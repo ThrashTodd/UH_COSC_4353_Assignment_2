@@ -45,6 +45,28 @@
      const info=document.createElement('span');info.textContent=`Ticket ${e.ticket} · ${e.priority} priority · ~${e.estimated_wait} min`;
      copy.append(name,info);
      const actions=document.createElement('div');actions.className='queue-row-actions';
+					const priorityLabel = document.createElement("label");
+					priorityLabel.className = "queue-priority-field";
+					const labelText = document.createElement("span");
+					labelText.textContent = "Priority";
+					const prioritySelect = document.createElement("select");
+					prioritySelect.dataset.priority = "true";
+					prioritySelect.dataset.entry = e.id;
+					prioritySelect.setAttribute(
+									"aria-label",
+									`Change priority for ${e.username}`
+					);
+					for (const priority of ["high", "medium", "low"]) {
+									const option = document.createElement("option");
+									option.value = priority;
+									option.textContent =
+													priority.charAt(0).toUpperCase() +
+													priority.slice(1);
+									prioritySelect.append(option);
+					}
+					prioritySelect.value = e.priority;
+					priorityLabel.append(labelText, prioritySelect);
+					actions.append(priorityLabel);
      for(const [label,action] of [['Move Up','up'],['Move Down','down'],['Remove','remove']]){
        const btn=document.createElement('button');btn.type='button';btn.className='small-action-btn';btn.textContent=label;
        btn.dataset.entry=e.id;btn.dataset.action=action;
@@ -87,6 +109,43 @@
    await api('/services/'+encodeURIComponent(s.id)+'/status',{method:'PATCH',body:JSON.stringify({isOpen:!s.isOpen})});
    await loadServices();message('Queue availability updated.');
  }));
+	
+$("queueList").addEventListener("change", async (event) => {
+    const select = event.target.closest(
+        "select[data-priority]"
+    );
+    if (!select) return;
+    const entryId = select.dataset.entry;
+    const newPriority = select.value;
+    const previous = current?.entries.find(
+        entry => entry.id === entryId
+    )?.priority;
+    select.disabled = true;
+    try {
+        const updated = await api(
+            `/queues/entries/${encodeURIComponent(entryId)}/priority`,
+            {
+                method: "PATCH",
+                body: JSON.stringify({
+                    priority: newPriority
+                })
+            }
+        );
+        await refresh();
+        message(
+            `${updated.username}'s priority changed to ${updated.priority}.`
+        );
+    } catch (error) {
+        message("Priority update failed: " + error.message);
+        try {
+            await refresh();
+        } catch (_) {
+            select.value = previous || newPriority;
+            select.disabled = false;
+        }
+    }
+});
+
  $('queueList').addEventListener('click',e=>{
    const btn=e.target.closest('button[data-action]');if(!btn)return;
    perform(async()=>{

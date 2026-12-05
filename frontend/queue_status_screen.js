@@ -32,6 +32,44 @@
     }
   }
   
+  async function showRecentCompletion() {
+    const box = $("emptyView").querySelector(".empty-state");
+    const title = box.querySelector("h4");
+    const description = box.querySelector("p");
+
+    title.textContent = "You are not in a queue";
+    description.textContent =
+        "Choose a dental service to join another queue.";
+
+    const response = await fetch(
+        "http://127.0.0.1:8000/history/user/" +
+        encodeURIComponent(username)
+    );
+
+    if (!response.ok) return;
+
+    const history = await response.json();
+
+    const recent = history.find(record => {
+        if (record.status !== "served" || !record.ended_at) {
+            return false;
+        }
+
+        const elapsed =
+            Date.now() - new Date(record.ended_at).getTime();
+
+        return elapsed >= 0 && elapsed < 15 * 60 * 1000;
+    });
+
+    if (recent) {
+        title.textContent = "Your visit is complete!";
+        description.textContent =
+            `${recent.service} has been completed. ` +
+            "Your visit is saved in History.";
+    }
+}
+
+
   async function render(){
     let q;
     try{q=await PatientData.queue();}catch(error){toast('Unable to load queue',error.message);return;}
@@ -100,39 +138,3 @@
 })();
 
 
-async function showRecentCompletion() {
-    const box = $("emptyView").querySelector(".empty-state");
-    const title = box.querySelector("h4");
-    const description = box.querySelector("p");
-
-    title.textContent = "You are not in a queue";
-    description.textContent =
-        "Choose a dental service to join another queue.";
-
-    const response = await fetch(
-        "http://127.0.0.1:8000/history/user/" +
-        encodeURIComponent(username)
-    );
-
-    if (!response.ok) return;
-
-    const history = await response.json();
-
-    const recent = history.find(record => {
-        if (record.status !== "served" || !record.ended_at) {
-            return false;
-        }
-
-        const elapsed =
-            Date.now() - new Date(record.ended_at).getTime();
-
-        return elapsed >= 0 && elapsed < 15 * 60 * 1000;
-    });
-
-    if (recent) {
-        title.textContent = "Your visit is complete!";
-        description.textContent =
-            `${recent.service} has been completed. ` +
-            "Your visit is saved in History.";
-    }
-}

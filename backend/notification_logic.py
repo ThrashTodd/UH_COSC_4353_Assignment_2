@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from db_connection import get_connection
 import queue_repository as queue_repo
 import service_repository as service_repo
+import wait_time
 
 logger = logging.getLogger("queuesense.notifications")
 
@@ -207,16 +208,25 @@ def check_almost_ready(service_id):
     newly_ready = queue_repo.promote_almost_ready(service_id)
     name = service_name(service_id)
     sent = []
-
     for entry in newly_ready:
-        position = entry["position"]
-        if position == 1:
-            message = "You're next for " + name + "! Please stay near the front desk."
-        else:
-            message = ("You're almost up for " + name + " (position #" + str(position)
-                       + ", ~" + str(entry["estimated_wait"]) + " min). Please stay near the front desk.")
-        sent.append(create_notification(entry["username"], "almost_ready", "Almost your turn", message, entry_id=entry.get("id")))
+        smart_entry = wait_time.estimate_entry(entry)
 
+        position = smart_entry["position"]
+        estimated_wait = smart_entry["estimated_wait"]
+
+        if position == 1:
+            message = ("You're next for " + name + "! Estimated wait ~" + str(estimated_wait) + " min. Please stay near the front desk.")
+        else:
+            message = ("You're almost up for " + name + " (position #" + str(position) + ", estimated wait ~" + str(estimated_wait) + " min). Please stay near the front desk.")
+        sent.append(
+            create_notification(
+                smart_entry["username"],
+                "almost_ready",
+                "Almost your turn",
+                message,
+                entry_id=smart_entry.get("id")
+            )
+        )
     return sent
 
 

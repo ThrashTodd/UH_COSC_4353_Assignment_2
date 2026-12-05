@@ -483,3 +483,56 @@ def get_in_service(service_id):
             )
 
             return public(cur.fetchone())
+
+def get_recent_treatment_minutes(service_id, limit=20):
+    query = """
+        SELECT
+            EXTRACT(
+                EPOCH FROM (e.ended_at - started.started_at)
+            ) / 60.0 AS treatment_minutes
+        FROM queue_entry e
+        JOIN queue q ON q.queue_id = e.queue_id
+        JOIN LATERAL (
+            SELECT MIN(h.event_time) AS started_at
+            FROM queue_history h
+            WHERE h.entry_id = e.entry_id
+              AND h.event_type = 'serving'
+        ) started ON TRUE
+        WHERE q.service_id = %s
+          AND e.status = 'served'
+          AND started.started_at IS NOT NULL
+          AND e.ended_at - started.started_at
+              BETWEEN INTERVAL '1 minute'
+                  AND INTERVAL '480 minutes'
+        ORDER BY e.ended_at DESC
+        LIMIT %s
+    """
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, (service_id, limit))
+
+            return [
+                float(row[0])
+                for row in cur.fetchall()
+            ]
+
+def get_active_treatment(service_id):
+    query = """
+        SELECT
+            e.entry_id::text AS id,
+            (
+                SELECT MIN(h.event_time)
+                FROM queue_history h
+                WHERE h.entry_id = e.entry_id
+                  AND h.event_type = 'serving'
+            ) AS started_at
+        FROM queue_entry e
+        JOIN queue q ON q.queue_id = e.queue_id
+        WHERE q.service_id = %s
+          AND e.status = 'in-service'
+        LIMIT 1
+    """
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(query, (service_id,))
+            return cur.fetchone()

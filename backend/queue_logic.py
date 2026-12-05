@@ -85,7 +85,7 @@ def update_priority(entry_id, priority):
     notification_logic.check_almost_ready(
         updated["service_id"]
     )
-    return repo.get_entry(updated["id"])
+    return get_entry(updated["id"])
     
 def move_entry(entry_id, direction):
     service_id = repo.move_entry(entry_id, direction)

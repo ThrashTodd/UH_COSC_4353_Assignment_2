@@ -244,9 +244,3 @@ app.include_router(reports_router)
 app.include_router(router)
 
 
-@app.post("/queues/entries/{entry_id}/complete")
-def complete_patient_visit(entry_id: str):
-    return queue_logic.complete_visit(entry_id)
-
-app.include_router(reports_router)
-app.include_router(router)

@@ -32,8 +32,9 @@ const PatientData = (() => {
       service:serviceName,
       wait:entry.estimated_wait,
       joinedAt:entry.joined_at,
-      perPerson:duration,
-      doctor:null, room:null
+      perPerson: entry.estimated_duration ?? duration,
+      doctor:null,  
+      room:null
     };
   }
 
